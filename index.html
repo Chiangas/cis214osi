@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive OSI Model Explorer</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a24;
+            --bg-secondary: #242432;
+            --bg-tertiary: #2d2d3f;
+            --text-main: #f0f4f8;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --border-color: #3f3f56;
+            
+            /* Layer Colors */
+            --l7-color: #ef4444;
+            --l6-color: #f97316;
+            --l5-color: #f59e0b;
+            --l4-color: #10b981;
+            --l3-color: #06b6d4;
+            --l2-color: #3b82f6;
+            --l1-color: #8b5cf6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            color: var(--accent);
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (min-width: 992px) {
+            .main-container {
+                grid-template-columns: 450px 1fr;
+            }
+        }
+
+        /* OSI Stack Styles */
+        .osi-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .layer-card {
+            background-color: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px 20px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .layer-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 6px;
+            background-color: transparent;
+            transition: width 0.2s ease;
+        }
+
+        /* Dynamic Layer Color Accentuation */
+        .layer-card[data-layer="7"]::before { background-color: var(--l7-color); }
+        .layer-card[data-layer="6"]::before { background-color: var(--l6-color); }
+        .layer-card[data-layer="5"]::before { background-color: var(--l5-color); }
+        .layer-card[data-layer="4"]::before { background-color: var(--l4-color); }
+        .layer-card[data-layer="3"]::before { background-color: var(--l3-color); }
+        .layer-card[data-layer="2"]::before { background-color: var(--l2-color); }
+        .layer-card[data-layer="1"]::before { background-color: var(--l1-color); }
+
+        .layer-card:hover {
+            transform: translateX(8px);
+            border-color: var(--accent);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .layer-card.active {
+            background-color: var(--bg-tertiary);
+            border-color: var(--accent);
+        }
+
+        .layer-card.active::before {
+            width: 12px;
+        }
+
+        .layer-info-short {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .layer-number {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            font-weight: bold;
+        }
+
+        .layer-name {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .pdu-badge {
+            background-color: rgba(255, 255, 255, 0.08);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-family: monospace;
+            color: var(--accent);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Detail Panel Styles */
+        .detail-panel {
+            background-color: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 30px;
+            position: sticky;
+            top: 20px;
+            height: fit-content;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .panel-placeholder {
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text-muted);
+        }
+
+        .panel-placeholder svg {
+            width: 80px;
+            height: 80px;
+            fill: currentColor;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .detail-content {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .detail-header {
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .detail-title h2 {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .detail-subtitle {
+            color: var(--text-muted);
+            font-style: italic;
+            margin-top: 4px;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 20px 0 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .protocols-container, .hardware-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .tag {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: var(--accent);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .tag.hardware {
+            background-color: rgba(139, 92, 246, 0.1);
+            color: #a78bfa;
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        /* Interactive Simulation Block */
+        .simulation-box {
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 25px;
+        }
+
+        /* Flow and Mnemonics Tabs */
+        .tabs-container {
+            margin-top: 30px;
+            background-color: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .tab-headers {
+            display: flex;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 15px;
+            gap: 15px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        .tab-pane {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        /* Visual Data Flow Simulation Component */
+        .flow-simulation {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 15px;
+            background: var(--bg-primary);
+            border-radius: 8px;
+            align-items: center;
+        }
+
+        .flow-nodes {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px;
+            position: relative;
+            margin: 20px 0;
+        }
+
+        .flow-nodes::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 10%;
+            right: 10%;
+            height: 4px;
+            background: var(--border-color);
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+
+        .node {
+            width: 60px;
+            height: 60px;
+            background: var(--bg-secondary);
+            border: 3px solid var(--border-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            z-index: 2;
+            transition: all 0.3s;
+        }
+
+        .node.active-node {
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--accent);
+            background: var(--bg-tertiary);
+        }
+
+        .flow-controls {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            background-color: var(--accent);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 2px solid var(--border-color);
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--text-muted);
+        }
+
+        .flow-status-text {
+            min-height: 50px;
+            text-align: center;
+            font-weight: 500;
+            color: #e2e8f0;
+        }
+
+        /* Mnemonic tool styles */
+        .mnemonic-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .mnemonic-card {
+            background: var(--bg-primary);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .mnemonic-card h4 {
+            color: var(--accent);
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+        }
+
+        .mnemonic-list {
+            list-style: none;
+        }
+
+        .mnemonic-list li {
+            margin-bottom: 6px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .letter-highlight {
+            font-weight: 900;
+            color: #ef4444;
+            display: inline-block;
+            width: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>OSI Model Interactive Explorer</h1>
+        <p>Click on any layer to explore features, protocols, PDUs, and live encapsulation mechanics.</p>
+    </header>
+
+    <div class="main-container">
+        <!-- OSI Stack Structure -->
+        <div class="osi-stack">
+            <div class="layer-card" data-layer="7">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 7</span>
+                    <span class="layer-name">Application</span>
+                </div>
+                <span class="pdu-badge">Data</span>
+            </div>
+
+            <div class="layer-card" data-layer="6">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 6</span>
+                    <span class="layer-name">Presentation</span>
+                </div>
+                <span class="pdu-badge">Data</span>
+            </div>
+
+            <div class="layer-card" data-layer="5">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 5</span>
+                    <span class="layer-name">Session</span>
+                </div>
+                <span class="pdu-badge">Data</span>
+            </div>
+
+            <div class="layer-card" data-layer="4">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 4</span>
+                    <span class="layer-name">Transport</span>
+                </div>
+                <span class="pdu-badge">Segment / Datagram</span>
+            </div>
+
+            <div class="layer-card" data-layer="3">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 3</span>
+                    <span class="layer-name">Network</span>
+                </div>
+                <span class="pdu-badge">Packet</span>
+            </div>
+
+            <div class="layer-card" data-layer="2">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 2</span>
+                    <span class="layer-name">Data Link</span>
+                </div>
+                <span class="pdu-badge">Frame</span>
+            </div>
+
+            <div class="layer-card" data-layer="1">
+                <div class="layer-info-short">
+                    <span class="layer-number">Layer 1</span>
+                    <span class="layer-name">Physical</span>
+                </div>
+                <span class="pdu-badge">Bits</span>
+            </div>
+        </div>
+
+        <!-- Detail Presentation Panel -->
+        <div class="detail-panel">
+            <div id="panel-placeholder" class="panel-placeholder">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4M11,17H13V11H11V17M11,9H13V7H11V9Z" />
+                </svg>
+                <h3>Select an OSI layer from the stack to reveal its comprehensive architectural details.</h3>
+            </div>
+
+            <div id="detail-content" class="detail-content">
+                <div class="detail-header">
+                    <div class="detail-title">
+                        <h2 id="layer-display-name">Layer Name</h2>
+                        <div id="layer-display-subtitle" class="detail-subtitle">Core Responsibility Category</div>
+                    </div>
+                    <span id="layer-display-pdu" class="pdu-badge">PDU TYPE</span>
+                </div>
+
+                <div class="section-title">Description & Function</div>
+                <p id="layer-description">Detailed description will load here...</p>
+
+                <div class="section-title">Key Responsibilities</div>
+                <p id="layer-responsibilities">Key structural operations will load here...</p>
+
+                <div class="section-title">Common Protocols</div>
+                <div id="layer-protocols" class="protocols-container">
+                    <!-- Dynamic protocol tags -->
+                </div>
+
+                <div class="section-title">Associated Hardware / Software Context</div>
+                <div id="layer-hardware" class="hardware-container">
+                    <!-- Dynamic hardware tags -->
+                </div>
+
+                <!-- Live Data Context / Encapsulation State -->
+                <div class="simulation-box">
+                    <div class="section-title" style="margin-top:0; color: #f59e0b;">Encapsulation Action Insight</div>
+                    <p id="layer-encap-insight" style="font-size: 0.95rem; color: #e2e8f0;">Select a layer to examine what happens to data at this stage.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supplementary Tabs Section -->
+    <div class="tabs-container">
+        <div class="tab-headers">
+            <button class="tab-btn active" onclick="switchTab('simulation')">Data Flow Simulation</button>
+            <button class="tab-btn" onclick="switchTab('mnemonics')">Memory Mnemonics</button>
+        </div>
+
+        <!-- Simulation Pane -->
+        <div id="simulation-tab" class="tab-pane active">
+            <p style="color: var(--text-muted); margin-bottom: 15px;">Watch how a data payload moves down through the OSI stack during transmission (Encapsulation), over the physical link, and back up at the receiver side (Decapsulation).</p>
+            
+            <div class="flow-simulation">
+                <div class="flow-nodes">
+                    <div class="node" id="node-sender">TX</div>
+                    <div class="node" id="node-stack">OSI</div>
+                    <div class="node" id="node-receiver">RX</div>
+                </div>
+                <div class="flow-status-text" id="flow-status">Ready to demonstrate transmission. Click 'Run Encapsulation'.</div>
+                <div class="flow-controls">
+                    <button class="btn" id="btn-encap" onclick="runSimulation('encapsulate')">Run Encapsulation (Down Stack)</button>
+                    <button class="btn btn-secondary" id="btn-decap" onclick="runSimulation('decapsulate')" disabled>Run Decapsulation (Up Stack)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mnemonics Pane -->
+        <div id="mnemonics-tab" class="tab-pane">
+            <p style="color: var(--text-muted);">Useful phrases to memorize the layer order from top to bottom (7 to 1) or bottom to top (1 to 7).</p>
+            <div class="mnemonic-grid">
+                <div class="mnemonic-card">
+                    <h4>Top to Bottom (Layers 7 → 1)</h4>
+                    <ul class="mnemonic-list">
+                        <li><span class="letter-highlight">A</span>ll (Application)</li>
+                        <li><span class="letter-highlight">P</span>eople (Presentation)</li>
+                        <li><span class="letter-highlight">S</span>eem (Session)</li>
+                        <li><span class="letter-highlight">T</span>o (Transport)</li>
+                        <li><span class="letter-highlight">N</span>eed (Network)</li>
+                        <li><span class="letter-highlight">D</span>ata (Data Link)</li>
+                        <li><span class="letter-highlight">P</span>rocessing (Physical)</li>
+                    </ul>
+                </div>
+                <div class="mnemonic-card">
+                    <h4>Bottom to Top (Layers 1 → 7)</h4>
+                    <ul class="mnemonic-list">
+                        <li><span class="letter-highlight">P</span>lease (Physical)</li>
+                        <li><span class="letter-highlight">D</span>o (Data Link)</li>
+                        <li><span class="letter-highlight">N</span>ot (Network)</li>
+                        <li><span class="letter-highlight">T</span>hrow (Transport)</li>
+                        <li><span class="letter-highlight">S</span>ausage (Session)</li>
+                        <li><span class="letter-highlight">P</span>izza (Presentation)</li>
+                        <li><span class="letter-highlight">A</span>way (Application)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Vault containing full details for each OSI layer
+        const osiData = {
+            7: {
+                name: "Application Layer",
+                subtitle: "User Interface & Network Software Access",
+                pdu: "Data",
+                description: "The Application layer directly interacts with software applications to provide networking capabilities. It identifies communication partners, determines resource availability, and synchronizes communication.",
+                responsibilities: "Resource sharing, remote file access, directory services, handling web browsers, email clients, and managing network virtual terminals.",
+                protocols: ["HTTP", "HTTPS", "FTP", "SMTP", "DNS", "DHCP", "SSH"],
+                hardware: ["Web Browsers", "Email Clients", "API Endpoints"],
+                insight: "Encapsulation starts here: Raw application parameters or user-generated data are prepared for network transmission."
+            },
+            6: {
+                name: "Presentation Layer",
+                subtitle: "Data Syntax, Encryption & Formatting",
+                pdu: "Data",
+                description: "This layer ensures that information sent by the application layer of one system is readable by the application layer of another system. It acts as the data translator for the network.",
+                responsibilities: "Data formatting, translation between character sets (e.g., ASCII to EBCDIC), data compression to maximize bandwidth, and cryptographic encryption/decryption routines.",
+                protocols: ["SSL", "TLS", "ASCII", "JPEG", "MPEG", "GIF"],
+                hardware: ["OS Compression Engines", "Encryption Libraries / Modules"],
+                insight: "The raw data payload is structured, standardized, compressed, or encrypted into a uniform generic format."
+            },
+            5: {
+                name: "Session Layer",
+                subtitle: "Interhost Communication Management",
+                pdu: "Data",
+                description: "The Session layer establishes, manages, coordinates, and terminates connections (sessions) between local and remote applications. It keeps application data separate from other applications' data.",
+                responsibilities: "Session checkpoints establishment, reconnection protocols, authorization and authentication tracking, and managing simplex, half-duplex, or full-duplex dialogues.",
+                protocols: ["NetBIOS", "PPTP", "RPC", "Sockets (Winsock)", "ZIP"],
+                hardware: ["Operating System Network APIs", "Session Managers"],
+                insight: "Tokens and session identifiers are attached to organize continuous data streams and establish strict boundary markers."
+            },
+            4: {
+                name: "Transport Layer",
+                subtitle: "End-to-End Connections & Reliability",
+                pdu: "Segment / Datagram",
+                description: "This layer handles end-to-end communication parameters, ensures packet delivery reliability via flow control, error checking, and data segment sequencing.",
+                responsibilities: "Segmentation of long application streams, reassembly, error recovery via retransmissions, flow control window sizing, and port mapping.",
+                protocols: ["TCP", "UDP", "SCTP"],
+                hardware: ["Operating System TCP/IP Stack", "Advanced Layer-4 Firewalls"],
+                insight: "Encapsulation: The continuous stream of Session data is broken down into manageable segments, appending Source and Destination Port fields."
+            },
+            3: {
+                name: "Network Layer",
+                subtitle: "Path Determination & Logical Routing",
+                pdu: "Packet",
+                description: "The Network layer is responsible for translating logical network addresses into physical addresses, finding paths through interconnected physical networks, and moving data packets across routers.",
+                responsibilities: "Logical addressing (IP assignment), routing path computation via discovery algorithms, packet fragmentation/reassembly, and congestion management.",
+                protocols: ["IPv4", "IPv6", "ICMP", "IPsec", "OSPF", "BGP", "ARP (Functional bridging)"],
+                hardware: ["Routers", "Layer 3 Switches"],
+                insight: "Encapsulation: Layer-4 segments are enclosed within a Network Packet header containing the source and destination logical IP Addresses."
+            },
+            2: {
+                name: "Data Link Layer",
+                subtitle: "Physical Node-to-Node Transfer & Topology",
+                pdu: "Frame",
+                description: "Provides node-to-node data transfer directly over the same physical segment. It corrects physical errors and manages access rules to the media via MAC sublayers.",
+                responsibilities: "Physical MAC Addressing, framing data boundaries, error detection (CRC checksums), media access control (CSMA/CD), and flow control across physical wires.",
+                protocols: ["Ethernet (802.3)", "Wi-Fi (802.11)", "PPP", "HDLC", "ATM", "VLAN (802.1Q)"],
+                hardware: ["Network Interface Cards (NICs)", "Layer 2 Switches", "Bridges", "Access Points"],
+                insight: "Encapsulation: Network packets are wrapped in a Frame layout containing source/destination MAC addresses and a trailer checksum (FCS)."
+            },
+            1: {
+                name: "Physical Layer",
+                subtitle: "Binary Transmission & Electrical Media",
+                pdu: "Bits",
+                description: "The Physical layer handles the hardware components and electrical, mechanical, optical, or radio signal specifications necessary to pass raw bits over transmission lines.",
+                responsibilities: "Bit synchronization, bit rate control, line configuration, physical topology layouts, and encoding electronic pulses/light waves.",
+                protocols: ["100BASE-T", "1000BASE-T", "RS-232", "DSL", "SDH", "Bluetooth"],
+                hardware: ["Hubs", "Repeaters", "Fiber Optic Cables", "Coaxial Cables", "RJ45 Connectors"],
+                insight: "Encapsulation Complete: Data frames are translated into raw streams of electrical voltages, radio pulses, or light waves moving down the physical cable."
+            }
+        };
+
+        // Event listener setup for Layer Cards
+        document.querySelectorAll('.layer-card').forEach(card => {
+            card.addEventListener('click', () => {
+                // Manage active states
+                document.querySelectorAll('.layer-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+
+                // Retrieve targeted layer metrics
+                const layerNum = card.getAttribute('data-layer');
+                populateDetails(layerNum);
+            });
+        });
+
+        // Fill detail pane layout
+        function populateDetails(layerId) {
+            const data = osiData[layerId];
+            
+            document.getElementById('panel-placeholder').style.display = 'none';
+            const content = document.getElementById('detail-content');
+            content.style.display = 'block';
+
+            document.getElementById('layer-display-name').innerText = `L${layerId}. ${data.name}`;
+            document.getElementById('layer-display-subtitle').innerText = data.subtitle;
+            document.getElementById('layer-display-pdu').innerText = data.pdu;
+            document.getElementById('layer-description').innerText = data.description;
+            document.getElementById('layer-responsibilities').innerText = data.responsibilities;
+            document.getElementById('layer-encap-insight').innerText = data.insight;
+
+            // Generate Protocols Tags
+            const protoContainer = document.getElementById('layer-protocols');
+            protoContainer.innerHTML = '';
+            data.protocols.forEach(p => {
+                const span = document.createElement('span');
+                span.className = 'tag';
+                span.innerText = p;
+                protoContainer.appendChild(span);
+            });
+
+            // Generate Hardware/Context Tags
+            const hwContainer = document.getElementById('layer-hardware');
+            hwContainer.innerHTML = '';
+            data.hardware.forEach(h => {
+                const span = document.createElement('span');
+                span.className = 'tag hardware';
+                span.innerText = h;
+                hwContainer.appendChild(span);
+            });
+        }
+
+        // Tab selection logic
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+
+            if (tabName === 'simulation') {
+                event.target.classList.add('active');
+                document.getElementById('simulation-tab').classList.add('active');
+            } else {
+                event.target.classList.add('active');
+                document.getElementById('mnemonics-tab').classList.add('active');
+            }
+        }
+
+        // Animation flow simulator engine
+        let currentStep = 0;
+        const simSteps = [
+            { node: 'sender', text: 'Application packages raw data. Moving down to Presentation and Session layers for translation and synchronization... (Layers 7-6-5)' },
+            { node: 'stack', text: 'Transport Layer segments data and appends target port IDs. Network Layer encapsulates it into packets with IP addresses... (Layers 4-3)' },
+            { node: 'stack', text: 'Data Link layer completes framing with MAC addresses and structural check sequences. Converting to raw bits... (Layer 2)' },
+            { node: 'receiver', text: 'Physical layer pushes bit sequence across physical lines. Target node receives bits, processes framing, resolves IPs, verifies ports, and unpacks payload back to application context! (Layers 1 → 7 Demux)' }
+        ];
+
+        function runSimulation(type) {
+            const statusBox = document.getElementById('flow-status');
+            const nodes = ['node-sender', 'node-stack', 'node-receiver'];
+            
+            nodes.forEach(n => document.getElementById(n).classList.remove('active-node'));
+
+            if (type === 'encapsulate') {
+                statusBox.innerHTML = "⚡ Initiating data generation at Host Tx application engine...";
+                document.getElementById('node-sender').classList.add('active-node');
+                
+                setTimeout(() => {
+                    document.getElementById('node-sender').classList.remove('active-node');
+                    document.getElementById('node-stack').classList.add('active-node');
+                    statusBox.innerHTML = "📦 <strong>Down the Stack:</strong> Data is structured, assigned tracking parameters, boxed in IP packets, and stamped with target MAC framing configurations.";
+                    
+                    document.getElementById('btn-encap').disabled = true;
+                    document.getElementById('btn-decap').disabled = false;
+                }, 2000);
+            } else if (type === 'decapsulate') {
+                statusBox.innerHTML = "📡 Passing raw electrical data waveforms onto the medium link...";
+                document.getElementById('node-stack').classList.add('active-node');
+                
+                setTimeout(() => {
+                    document.getElementById('node-stack').classList.remove('active-node');
+                    document.getElementById('node-receiver').classList.add('active-node');
+                    statusBox.innerHTML = "🔓 <strong>Up the Stack:</strong> Frame headers stripped by target NIC. IP addresses parsed by router logic. TCP window checks complete. Raw data presented to endpoint Application!";
+                    
+                    document.getElementById('btn-encap').disabled = false;
+                    document.getElementById('btn-decap').disabled = true;
+                }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>
